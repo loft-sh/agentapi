@@ -9,6 +9,7 @@ import (
 	licenseapi "github.com/loft-sh/admin-apis/pkg/licenseapi"
 	v1 "github.com/loft-sh/agentapi/v5/pkg/apis/loft/cluster/v1"
 	storagev1 "github.com/loft-sh/agentapi/v5/pkg/apis/loft/storage/v1"
+	v1alpha1 "github.com/loft-sh/agentapi/v5/pkg/apis/nico/v1alpha1"
 	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	v1beta1 "k8s.io/api/admissionregistration/v1beta1"
 	appsv1 "k8s.io/api/apps/v1"
@@ -29,7 +30,7 @@ import (
 	extensionsv1beta1 "k8s.io/api/extensions/v1beta1"
 	networkingv1 "k8s.io/api/networking/v1"
 	networkingv1beta1 "k8s.io/api/networking/v1beta1"
-	v1alpha1 "k8s.io/api/node/v1alpha1"
+	nodev1alpha1 "k8s.io/api/node/v1alpha1"
 	nodev1beta1 "k8s.io/api/node/v1beta1"
 	policyv1beta1 "k8s.io/api/policy/v1beta1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -132,6 +133,12 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		storagev1.ClusterQuotaStatus{}.OpenAPIModelName():                                 schema_apis_loft_storage_v1_ClusterQuotaStatus(ref),
 		storagev1.ClusterQuotaStatusByNamespace{}.OpenAPIModelName():                      schema_apis_loft_storage_v1_ClusterQuotaStatusByNamespace(ref),
 		storagev1.Condition{}.OpenAPIModelName():                                          schema_apis_loft_storage_v1_Condition(ref),
+		v1alpha1.NICoExpectedMachine{}.OpenAPIModelName():                                 schema_pkg_apis_nico_v1alpha1_NICoExpectedMachine(ref),
+		v1alpha1.NICoExpectedMachineBMC{}.OpenAPIModelName():                              schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineBMC(ref),
+		v1alpha1.NICoExpectedMachineInterface{}.OpenAPIModelName():                        schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineInterface(ref),
+		v1alpha1.NICoExpectedMachineList{}.OpenAPIModelName():                             schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineList(ref),
+		v1alpha1.NICoExpectedMachineSpec{}.OpenAPIModelName():                             schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineSpec(ref),
+		v1alpha1.NICoExpectedMachineStatus{}.OpenAPIModelName():                           schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineStatus(ref),
 		admissionregistrationv1.ApplyConfiguration{}.OpenAPIModelName():                   schema_k8sio_api_admissionregistration_v1_ApplyConfiguration(ref),
 		admissionregistrationv1.AuditAnnotation{}.OpenAPIModelName():                      schema_k8sio_api_admissionregistration_v1_AuditAnnotation(ref),
 		admissionregistrationv1.ExpressionWarning{}.OpenAPIModelName():                    schema_k8sio_api_admissionregistration_v1_ExpressionWarning(ref),
@@ -744,11 +751,11 @@ func GetOpenAPIDefinitions(ref common.ReferenceCallback) map[string]common.OpenA
 		networkingv1beta1.ServiceCIDRList{}.OpenAPIModelName():                            schema_k8sio_api_networking_v1beta1_ServiceCIDRList(ref),
 		networkingv1beta1.ServiceCIDRSpec{}.OpenAPIModelName():                            schema_k8sio_api_networking_v1beta1_ServiceCIDRSpec(ref),
 		networkingv1beta1.ServiceCIDRStatus{}.OpenAPIModelName():                          schema_k8sio_api_networking_v1beta1_ServiceCIDRStatus(ref),
-		v1alpha1.Overhead{}.OpenAPIModelName():                                            schema_k8sio_api_node_v1alpha1_Overhead(ref),
-		v1alpha1.RuntimeClass{}.OpenAPIModelName():                                        schema_k8sio_api_node_v1alpha1_RuntimeClass(ref),
-		v1alpha1.RuntimeClassList{}.OpenAPIModelName():                                    schema_k8sio_api_node_v1alpha1_RuntimeClassList(ref),
-		v1alpha1.RuntimeClassSpec{}.OpenAPIModelName():                                    schema_k8sio_api_node_v1alpha1_RuntimeClassSpec(ref),
-		v1alpha1.Scheduling{}.OpenAPIModelName():                                          schema_k8sio_api_node_v1alpha1_Scheduling(ref),
+		nodev1alpha1.Overhead{}.OpenAPIModelName():                                        schema_k8sio_api_node_v1alpha1_Overhead(ref),
+		nodev1alpha1.RuntimeClass{}.OpenAPIModelName():                                    schema_k8sio_api_node_v1alpha1_RuntimeClass(ref),
+		nodev1alpha1.RuntimeClassList{}.OpenAPIModelName():                                schema_k8sio_api_node_v1alpha1_RuntimeClassList(ref),
+		nodev1alpha1.RuntimeClassSpec{}.OpenAPIModelName():                                schema_k8sio_api_node_v1alpha1_RuntimeClassSpec(ref),
+		nodev1alpha1.Scheduling{}.OpenAPIModelName():                                      schema_k8sio_api_node_v1alpha1_Scheduling(ref),
 		nodev1beta1.Overhead{}.OpenAPIModelName():                                         schema_k8sio_api_node_v1beta1_Overhead(ref),
 		nodev1beta1.RuntimeClass{}.OpenAPIModelName():                                     schema_k8sio_api_node_v1beta1_RuntimeClass(ref),
 		nodev1beta1.RuntimeClassList{}.OpenAPIModelName():                                 schema_k8sio_api_node_v1beta1_RuntimeClassList(ref),
@@ -3993,14 +4000,21 @@ func schema_apis_loft_cluster_v1_Metal3BMCConsoleOptions(ref common.ReferenceCal
 					},
 					"method": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Method is the BMC console transport: \"ssh\" or \"ipmi\" (Serial-over-LAN).",
+							Description: "Method is the BMC console transport: \"ssh\" or \"ipmi\" (Serial-over-LAN). Without one, the agent picks the transport that reaches the host serial console: the SSH serial console it finds as for ssh, else Serial-over-LAN unless Redfish reports it as disabled. It never opens the BMC CLI, and takes no port or encryption.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"target": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Target is what an ssh session opens: \"serial\" (the default) for the host serial console, or \"cli\" for the BMC's own command-line interface. For the serial console, the agent reads the system's SerialConsole over Redfish: it dials a dedicated console port, or types the entry command into the BMC CLI. Without one, it types the default of the BMC's vendor, and failing that opens the BMC CLI. ipmi always opens the serial console.",
 							Type:        []string{"string"},
 							Format:      "",
 						},
 					},
 					"port": {
 						SchemaProps: spec.SchemaProps{
-							Description: "Port on the BMC. Defaults to 22 for ssh and 623 for ipmi.",
+							Description: "Port on the BMC. Defaults to 623 for ipmi. For ssh it defaults to 22, or to the port of the serial console Redfish reports; a port that is set wins.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -4008,6 +4022,13 @@ func schema_apis_loft_cluster_v1_Metal3BMCConsoleOptions(ref common.ReferenceCal
 					"encryption": {
 						SchemaProps: spec.SchemaProps{
 							Description: "Encryption activates the IPMI Serial-over-LAN payload with encryption and authentication, negotiating an AES cipher suite. Only valid for ipmi.",
+							Type:        []string{"boolean"},
+							Format:      "",
+						},
+					},
+					"consoleOnly": {
+						SchemaProps: spec.SchemaProps{
+							Description: "ConsoleOnly opens the host serial console and nothing whose keys can lead to the BMC CLI: the SSH console port Redfish reports as not shared with the CLI, or else IPMI Serial-over-LAN, where the agent is the SOL client. The agent picks the transport, so method, target, port and encryption must be empty. A BMC with neither is refused. The platform sets it for every session a platform admin did not open.",
 							Type:        []string{"boolean"},
 							Format:      "",
 						},
@@ -4780,6 +4801,329 @@ func schema_apis_loft_storage_v1_Condition(ref common.ReferenceCallback) common.
 		},
 		Dependencies: []string{
 			metav1.Time{}.OpenAPIModelName()},
+	}
+}
+
+func schema_pkg_apis_nico_v1alpha1_NICoExpectedMachine(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "NICoExpectedMachine registers a NICo server.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"kind": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"apiVersion": {
+						SchemaProps: spec.SchemaProps{
+							Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"metadata": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(metav1.ObjectMeta{}.OpenAPIModelName()),
+						},
+					},
+					"spec": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(v1alpha1.NICoExpectedMachineSpec{}.OpenAPIModelName()),
+						},
+					},
+					"status": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(v1alpha1.NICoExpectedMachineStatus{}.OpenAPIModelName()),
+						},
+					},
+				},
+			},
+		},
+		Dependencies: []string{
+			v1alpha1.NICoExpectedMachineSpec{}.OpenAPIModelName(), v1alpha1.NICoExpectedMachineStatus{}.OpenAPIModelName(), metav1.ObjectMeta{}.OpenAPIModelName()},
+	}
+}
+
+func schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineBMC(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "NICoExpectedMachineBMC describes the host BMC.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"macAddress": {
+						SchemaProps: spec.SchemaProps{
+							Description: "MACAddress identifies the server; immutable.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"address": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Address pins the BMC IP.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"credentialsName": {
+						SchemaProps: spec.SchemaProps{
+							Description: "CredentialsName names the login Secret.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"retainCredentials": {
+						SchemaProps: spec.SchemaProps{
+							Description: "RetainCredentials stops BMC password rotation.",
+							Type:        []string{"boolean"},
+							Format:      "",
+						},
+					},
+				},
+				Required: []string{"macAddress", "credentialsName"},
+			},
+		},
+	}
+}
+
+func schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineInterface(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "NICoExpectedMachineInterface is an expected interface.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"macAddress": {
+						SchemaProps: spec.SchemaProps{
+							Description: "MACAddress is the interface MAC.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"role": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Role is the NICo role.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"networkSegmentType": {
+						SchemaProps: spec.SchemaProps{
+							Description: "NetworkSegmentType is the segment type.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"fixedIp": {
+						SchemaProps: spec.SchemaProps{
+							Description: "FixedIP pins the interface address.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"fixedMask": {
+						SchemaProps: spec.SchemaProps{
+							Description: "FixedMask is the FixedIP netmask.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"primary": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Primary marks the boot interface.",
+							Type:        []string{"boolean"},
+							Format:      "",
+						},
+					},
+				},
+				Required: []string{"macAddress", "role"},
+			},
+		},
+	}
+}
+
+func schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineList(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "NICoExpectedMachineList lists NICoExpectedMachine objects.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"kind": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"apiVersion": {
+						SchemaProps: spec.SchemaProps{
+							Description: "APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"metadata": {
+						SchemaProps: spec.SchemaProps{
+							Default: map[string]interface{}{},
+							Ref:     ref(metav1.ListMeta{}.OpenAPIModelName()),
+						},
+					},
+					"items": {
+						SchemaProps: spec.SchemaProps{
+							Type: []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: map[string]interface{}{},
+										Ref:     ref(v1alpha1.NICoExpectedMachine{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
+				},
+				Required: []string{"items"},
+			},
+		},
+		Dependencies: []string{
+			v1alpha1.NICoExpectedMachine{}.OpenAPIModelName(), metav1.ListMeta{}.OpenAPIModelName()},
+	}
+}
+
+func schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineSpec(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "NICoExpectedMachineSpec describes the server.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"bmc": {
+						SchemaProps: spec.SchemaProps{
+							Description: "BMC is the host BMC.",
+							Default:     map[string]interface{}{},
+							Ref:         ref(v1alpha1.NICoExpectedMachineBMC{}.OpenAPIModelName()),
+						},
+					},
+					"chassisSerialNumber": {
+						SchemaProps: spec.SchemaProps{
+							Description: "ChassisSerialNumber is the chassis serial.",
+							Default:     "",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"dpuSerialNumbers": {
+						SchemaProps: spec.SchemaProps{
+							Description: "DPUSerialNumbers lists the DPU serials.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: "",
+										Type:    []string{"string"},
+										Format:  "",
+									},
+								},
+							},
+						},
+					},
+					"dpfEnabled": {
+						SchemaProps: spec.SchemaProps{
+							Description: "DPFEnabled overrides NICo's DPF default.",
+							Type:        []string{"boolean"},
+							Format:      "",
+						},
+					},
+					"interfaces": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Interfaces NICo should expect.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: map[string]interface{}{},
+										Ref:     ref(v1alpha1.NICoExpectedMachineInterface{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
+				},
+				Required: []string{"bmc", "chassisSerialNumber"},
+			},
+		},
+		Dependencies: []string{
+			v1alpha1.NICoExpectedMachineBMC{}.OpenAPIModelName(), v1alpha1.NICoExpectedMachineInterface{}.OpenAPIModelName()},
+	}
+}
+
+func schema_pkg_apis_nico_v1alpha1_NICoExpectedMachineStatus(ref common.ReferenceCallback) common.OpenAPIDefinition {
+	return common.OpenAPIDefinition{
+		Schema: spec.Schema{
+			SchemaProps: spec.SchemaProps{
+				Description: "NICoExpectedMachineStatus links NICo records.",
+				Type:        []string{"object"},
+				Properties: map[string]spec.Schema{
+					"expectedMachineId": {
+						SchemaProps: spec.SchemaProps{
+							Description: "ExpectedMachineID is NICo's expected machine.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"machineId": {
+						SchemaProps: spec.SchemaProps{
+							Description: "MachineID is NICo's machine.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"labelKeys": {
+						SchemaProps: spec.SchemaProps{
+							Description: "LabelKeys lists labels sent.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: "",
+										Type:    []string{"string"},
+										Format:  "",
+									},
+								},
+							},
+						},
+					},
+					"conditions": {
+						SchemaProps: spec.SchemaProps{
+							Description: "Conditions report the registration.",
+							Type:        []string{"array"},
+							Items: &spec.SchemaOrArray{
+								Schema: &spec.Schema{
+									SchemaProps: spec.SchemaProps{
+										Default: map[string]interface{}{},
+										Ref:     ref(storagev1.Condition{}.OpenAPIModelName()),
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		Dependencies: []string{
+			storagev1.Condition{}.OpenAPIModelName()},
 	}
 }
 
@@ -37630,7 +37974,7 @@ func schema_k8sio_api_node_v1alpha1_RuntimeClass(ref common.ReferenceCallback) c
 						SchemaProps: spec.SchemaProps{
 							Description: "spec represents specification of the RuntimeClass More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#spec-and-status",
 							Default:     map[string]interface{}{},
-							Ref:         ref(v1alpha1.RuntimeClassSpec{}.OpenAPIModelName()),
+							Ref:         ref(nodev1alpha1.RuntimeClassSpec{}.OpenAPIModelName()),
 						},
 					},
 				},
@@ -37638,7 +37982,7 @@ func schema_k8sio_api_node_v1alpha1_RuntimeClass(ref common.ReferenceCallback) c
 			},
 		},
 		Dependencies: []string{
-			v1alpha1.RuntimeClassSpec{}.OpenAPIModelName(), metav1.ObjectMeta{}.OpenAPIModelName()},
+			nodev1alpha1.RuntimeClassSpec{}.OpenAPIModelName(), metav1.ObjectMeta{}.OpenAPIModelName()},
 	}
 }
 
@@ -37678,7 +38022,7 @@ func schema_k8sio_api_node_v1alpha1_RuntimeClassList(ref common.ReferenceCallbac
 								Schema: &spec.Schema{
 									SchemaProps: spec.SchemaProps{
 										Default: map[string]interface{}{},
-										Ref:     ref(v1alpha1.RuntimeClass{}.OpenAPIModelName()),
+										Ref:     ref(nodev1alpha1.RuntimeClass{}.OpenAPIModelName()),
 									},
 								},
 							},
@@ -37689,7 +38033,7 @@ func schema_k8sio_api_node_v1alpha1_RuntimeClassList(ref common.ReferenceCallbac
 			},
 		},
 		Dependencies: []string{
-			v1alpha1.RuntimeClass{}.OpenAPIModelName(), metav1.ListMeta{}.OpenAPIModelName()},
+			nodev1alpha1.RuntimeClass{}.OpenAPIModelName(), metav1.ListMeta{}.OpenAPIModelName()},
 	}
 }
 
@@ -37711,13 +38055,13 @@ func schema_k8sio_api_node_v1alpha1_RuntimeClassSpec(ref common.ReferenceCallbac
 					"overhead": {
 						SchemaProps: spec.SchemaProps{
 							Description: "overhead represents the resource overhead associated with running a pod for a given RuntimeClass. For more details, see https://git.k8s.io/enhancements/keps/sig-node/688-pod-overhead/README.md",
-							Ref:         ref(v1alpha1.Overhead{}.OpenAPIModelName()),
+							Ref:         ref(nodev1alpha1.Overhead{}.OpenAPIModelName()),
 						},
 					},
 					"scheduling": {
 						SchemaProps: spec.SchemaProps{
 							Description: "scheduling holds the scheduling constraints to ensure that pods running with this RuntimeClass are scheduled to nodes that support it. If scheduling is nil, this RuntimeClass is assumed to be supported by all nodes.",
-							Ref:         ref(v1alpha1.Scheduling{}.OpenAPIModelName()),
+							Ref:         ref(nodev1alpha1.Scheduling{}.OpenAPIModelName()),
 						},
 					},
 				},
@@ -37725,7 +38069,7 @@ func schema_k8sio_api_node_v1alpha1_RuntimeClassSpec(ref common.ReferenceCallbac
 			},
 		},
 		Dependencies: []string{
-			v1alpha1.Overhead{}.OpenAPIModelName(), v1alpha1.Scheduling{}.OpenAPIModelName()},
+			nodev1alpha1.Overhead{}.OpenAPIModelName(), nodev1alpha1.Scheduling{}.OpenAPIModelName()},
 	}
 }
 

@@ -764,8 +764,10 @@ func Convert_cluster_Metal3BMCConsoleList_To_v1_Metal3BMCConsoleList(in *cluster
 
 func autoConvert_v1_Metal3BMCConsoleOptions_To_cluster_Metal3BMCConsoleOptions(in *Metal3BMCConsoleOptions, out *cluster.Metal3BMCConsoleOptions, s conversion.Scope) error {
 	out.Method = in.Method
+	out.Target = in.Target
 	out.Port = in.Port
 	out.Encryption = in.Encryption
+	out.ConsoleOnly = in.ConsoleOnly
 	return nil
 }
 
@@ -776,8 +778,10 @@ func Convert_v1_Metal3BMCConsoleOptions_To_cluster_Metal3BMCConsoleOptions(in *M
 
 func autoConvert_cluster_Metal3BMCConsoleOptions_To_v1_Metal3BMCConsoleOptions(in *cluster.Metal3BMCConsoleOptions, out *Metal3BMCConsoleOptions, s conversion.Scope) error {
 	out.Method = in.Method
+	out.Target = in.Target
 	out.Port = in.Port
 	out.Encryption = in.Encryption
+	out.ConsoleOnly = in.ConsoleOnly
 	return nil
 }
 
@@ -796,6 +800,13 @@ func autoConvert_url_Values_To_v1_Metal3BMCConsoleOptions(in *url.Values, out *M
 	} else {
 		out.Method = ""
 	}
+	if values, ok := map[string][]string(*in)["target"]; ok && len(values) > 0 {
+		if err := runtime.Convert_Slice_string_To_string(&values, &out.Target, s); err != nil {
+			return err
+		}
+	} else {
+		out.Target = ""
+	}
 	if values, ok := map[string][]string(*in)["port"]; ok && len(values) > 0 {
 		if err := runtime.Convert_Slice_string_To_int(&values, &out.Port, s); err != nil {
 			return err
@@ -809,6 +820,13 @@ func autoConvert_url_Values_To_v1_Metal3BMCConsoleOptions(in *url.Values, out *M
 		}
 	} else {
 		out.Encryption = false
+	}
+	if values, ok := map[string][]string(*in)["consoleOnly"]; ok && len(values) > 0 {
+		if err := runtime.Convert_Slice_string_To_bool(&values, &out.ConsoleOnly, s); err != nil {
+			return err
+		}
+	} else {
+		out.ConsoleOnly = false
 	}
 	return nil
 }
